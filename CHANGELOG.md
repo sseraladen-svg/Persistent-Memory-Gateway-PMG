@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Manual GitHub Actions workflow `accuracy.yml`: runs the answer-accuracy test (E7) on GitHub servers with one click.
+
 - Documentation: new README with the four how-it-works diagrams and measured results, `docs/HOW_IT_WORKS.md`, `CONTRIBUTING.md`.
 
 - Opt-in `Memory.neighbours`: also load the raw message before and after the best matches (E11 passed on LoCoMo; off by default until confirmed on LongMemEval).

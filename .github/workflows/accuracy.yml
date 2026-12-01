@@ -1,0 +1,53 @@
+name: Answer accuracy (manual)
+
+# Runs the E7 answer-accuracy test on GitHub's servers, so nothing runs on your laptop.
+# One-time setup: Settings > Secrets and variables > Actions > New repository secret
+#   name PMG_LLM_KEY, value = your OpenRouter key (starts with sk-or-).
+# Then: Actions tab > "Answer accuracy (manual)" > Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      questions:
+        description: "Questions to ask (100 is enough for a verdict; each costs about 3 model calls)"
+        default: "100"
+      model:
+        description: "Model ID on the endpoint"
+        default: "openai/gpt-4o-mini"
+      base_url:
+        description: "OpenAI-compatible base URL"
+        default: "https://openrouter.ai/api/v1"
+
+jobs:
+  accuracy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[mcp]"
+      - name: Download LoCoMo
+        run: curl -fsSL -o locomo10.json https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
+      - name: Run
+        env:
+          PMG_LLM_BASE_URL: ${{ inputs.base_url }}
+          PMG_LLM_MODEL: ${{ inputs.model }}
+          PMG_LLM_KEY: ${{ secrets.PMG_LLM_KEY }}
+          PMG_LLM_TIMEOUT: "120"
+        run: |
+          test -n "$PMG_LLM_KEY" || { echo "Add the PMG_LLM_KEY secret first (see the top of this file)"; exit 1; }
+          STRIDE=$(python3 -c "print(max(1, 1981 // int('${{ inputs.questions }}')))")
+          pmg bench-llm locomo10.json --limit ${{ inputs.questions }} --stride "$STRIDE" \
+            --conditions "full history,cutoff 0.5,product (budget 400)" \
+            --json accuracy.json | tee accuracy.txt
+          { echo '```'; cat accuracy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accuracy
+          path: |
+            accuracy.txt
+            accuracy.json
