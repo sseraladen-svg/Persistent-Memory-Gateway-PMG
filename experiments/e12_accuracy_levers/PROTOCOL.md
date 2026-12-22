@@ -37,7 +37,15 @@ accuracy >= 0.30 (otherwise the model is too weak and the run is INVALID, as in 
 Both are candidates for E13 if rule 2 fails.
 
 ## Outcome notes
-(none yet; run with the "Answer accuracy (manual)" workflow)
+Run 1 (GitHub run 50963706993, 2026-12-22): qwen2.5:7b-instruct on a CPU runner, LoCoMo, stride 19, judge on. Only **81** questions
+had gold answers in the sample (rule: at least 100), so this is INCONCLUSIVE under the pre-set rule, not a formal pass or fail.
+Strict accuracy / mean prompt tokens / self-judge: no memory 0.000 / 60 / 0.000; cutoff 0.5 0.296 / 364 / 0.407; product (budget 400)
+0.333 / 266 / 0.383; top-3 +-1 0.383 / 345 / 0.432; top-10 0.321 / 403 / 0.383. Validity floor met (best is 0.38 above no memory; no
+empty-reply warning). Rule 1: top-3 +-1 beats product by 4 of 81 questions (0.049), just under the 0.05 bar, so NOT adopted.
+Rule 2: no condition came near 0.62 (best strict 0.383, judge 0.432); not met. With n = 81 the 95% interval on 0.383 is roughly
+0.28 to 0.49, so 0.62 is out of reach for this model and these settings. This says nothing about a stronger answering model.
+The detail file (which questions had the needed message loaded) could not be downloaded from the sandbox, so the split between
+retrieval misses and model misses is still unknown.
 
 ## Amendment 1 (2026-12-22, written BEFORE the first run)
 No API key is available, so the run uses a free open model (qwen2.5:7b-instruct via Ollama) on a GitHub CPU runner. Passing the

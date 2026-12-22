@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- E12 run 1 recorded (81 LoCoMo questions, qwen2.5:7b): best strict accuracy 0.383, product 0.333; the 62% goal was not reached. README states this.
+
 - E12 registered (`experiments/e12_accuracy_levers`): `bench-llm` gains the `top-3 +-1` and `top-10` conditions and an optional `--judge` score; the manual accuracy workflow runs all of them with the judge on.
 
 - Manual GitHub Actions workflow `accuracy.yml`: runs the answer-accuracy test (E7) on GitHub servers with one click.

@@ -210,8 +210,10 @@ What we tested and did not adopt:
 
 What is **not** proven yet:
 
-- That a real model answers better with this memory. The answer test (`pmg bench-llm`) is built; it has not produced a
-  usable result yet.
+- That a real model answers well with this memory. First real answer test (E12, LoCoMo, 81 questions, a small open model,
+  qwen2.5:7b on a CPU server, strict scoring): no memory 0.00; PMG product setting 0.33; best setting (top 3 hits plus the
+  messages around them) 0.38, at about 345 tokens. This is **below** the 62% we aimed for. The small model and the 56% retrieval
+  recall both limit it; a stronger answering model has not been tested. See `experiments/e12_accuracy_levers`.
 - Finding needed messages is still only 56% to 68% on these datasets.
 - PMG does not know when nothing fits: for questions with no answer it still loads a few hundred tokens.
 - Retrieval time still grows with store size, more slowly than before.
@@ -259,7 +261,7 @@ with its rule written before it runs.
 | **Lookup time still grows with store size.** About 14 ms at 100,000 chunks, 4.4x slower than at 10,000. | The full-text query scans long lists for common words. | Select only the most informative query terms. Test an index that scans a small share of the vectors; our first index check read 7% to 12% of the data for 90% to 96% overlap, which is not yet enough, and was run on a small set. |
 | **Misses paraphrases.** "Canine" will not find "dog". | Keyword search matches words, not meaning. | Store a few synonyms or aliases with each chunk when it is saved. Try other embedding models and hybrid search on paraphrase-heavy data. |
 | **Replaces outdated notes only for simple values** such as dates and numbers. | The rule is a cheap text comparison. | Let an optional model assign a slot key to each fact when it is saved, one small call per save. Test it on messy real phrasing. |
-| **Not proven that a real model answers better with this memory.** | The answer test is built but has not produced a usable result (free-model limits). | Run `pmg bench-llm` with a capable model, 30 or more questions, and report all five memory settings side by side. |
+| **Answer accuracy is low in our first real test.** 0.33 (product) to 0.38 (best setting) on 81 LoCoMo questions with a 7B open model; no memory scored 0.00. | A small answering model, plus retrieval that finds only 56% to 65% of the needed messages. | Test a stronger answering model (the workflow takes an API key), and improve retrieval for reworded questions (question expansion, short summaries written when saving). Both are planned as E13. |
 | **The waste estimate is unvalidated.** | It guesses use from repeated words in the reply. | Compare it with the answer test's ground truth, which `pmg bench-llm` already prints. |
 | **Token counts are estimates** (about four characters per token). | No tokenizer is bundled, to keep zero dependencies. | Optional exact counting when a tokenizer is installed. |
 | **A poisoned model could store a plausible false fact.** | The safety checks catch instructions and secrets, not wrong facts. | Show where each memory came from, and flag new memories written by a model for your review in the dashboard. |
