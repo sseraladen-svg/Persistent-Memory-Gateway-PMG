@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- E12 registered (`experiments/e12_accuracy_levers`): `bench-llm` gains the `top-3 +-1` and `top-10` conditions and an optional `--judge` score; the manual accuracy workflow runs all of them with the judge on.
+
 - Manual GitHub Actions workflow `accuracy.yml`: runs the answer-accuracy test (E7) on GitHub servers with one click.
 
 - Documentation: new README with the four how-it-works diagrams and measured results, `docs/HOW_IT_WORKS.md`, `CONTRIBUTING.md`.

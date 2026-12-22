@@ -153,6 +153,18 @@ class KitTests(IsolatedTestCase):
         tiny = [x for x in bench.iter_json_array(path, block=64)]  # items split across many blocks
         self.assertEqual(len(tiny), 30)
 
+    def test_e12_conditions_and_judge_score(self):
+        def model(prompt):
+            if prompt.startswith("Question:"):
+                return "yes"
+            return "March 3" if "audit" in prompt.split("Question:")[-1] else "Ravi"
+        rep = bench_llm.run(bench.from_generic(DATA), model, limit=2, conditions=("top-3 +-1", "top-10"), judge=True)
+        rows = {r["condition"]: r for r in rep["rows"]}
+        self.assertEqual(set(rows), {"top-3 +-1", "top-10"})
+        self.assertEqual(rows["top-3 +-1"]["judge_accuracy"], 1.0)
+        self.assertEqual(rows["top-10"]["accuracy"], 1.0)
+        self.assertIn("judge", bench_llm.format_report({**rep, "show_details": False}))
+
 
 if __name__ == "__main__":
     unittest.main()

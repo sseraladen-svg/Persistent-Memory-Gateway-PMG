@@ -135,7 +135,7 @@ def cmd_bench_llm(args):
         return 2
     try:
         conds = [x.strip() for x in args.conditions.split(",")] if args.conditions else None
-        report = bench_llm.run(cases, complete, args.limit, args.max_history_tokens, conds, args.stride)
+        report = bench_llm.run(cases, complete, args.limit, args.max_history_tokens, conds, args.stride, args.judge)
     except (RuntimeError, OSError) as err:
         print(f"\nStopped: {err}", file=sys.stderr)
         return 1
@@ -254,6 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--max-history-tokens", type=int, default=12000); s.add_argument("--json")
     s.add_argument("--details", action="store_true", help="also print each question, gold answer, whether the needed message was loaded, and the model's reply")
     s.add_argument("--stride", type=int, default=1, help="ask every Nth question, to spread a small sample over all conversations")
+    s.add_argument("--judge", action="store_true", help="also let the model grade each answer (one extra call; a second, lenient score)")
     s.add_argument("--conditions", help="comma-separated subset to run, e.g. 'full history,product (budget 400)' (fewer calls per question)")
     s.set_defaults(func=cmd_bench_llm)
 

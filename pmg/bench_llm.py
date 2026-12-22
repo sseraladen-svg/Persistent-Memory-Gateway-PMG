@@ -19,7 +19,9 @@ from . import bench, waste
 from .store import chunk_cost
 from .textutil import est_tokens, make_gist
 
-CONDITIONS = ("no memory", "full history", "cutoff 0.5", "product (budget 400)", "cutoff 0.5, short forms")
+CONDITIONS = ("no memory", "full history", "cutoff 0.5", "product (budget 400)", "cutoff 0.5, short forms", "top-3 +-1", "top-10")
+JUDGE_PROMPT = ("Question: {question}\nExpected answer: {gold}\nModel answer: {reply}\n"
+                "Is the model answer correct, meaning it gives the same fact as the expected answer? Reply with one word: yes or no.")
 PROMPT = ("Answer the question in one short sentence, using only the memory below when it helps. If the memory does not "
           "contain the answer, say you do not know.\n\nMemory:\n{memory}\n\nQuestion: {question}\nAnswer:")
 
@@ -48,8 +50,9 @@ def _memory_block(lines: list[str]) -> str:
     return "\n".join(f"- {' '.join(t.split())}" for t in lines) or "(nothing)"
 
 
-def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 12000, conditions=None, stride: int = 1) -> dict:
-    acc = {c: {"correct": [], "prompt_tokens": []} for c in CONDITIONS}
+def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 12000, conditions=None, stride: int = 1,
+        judge: bool = False) -> dict:
+    acc = {c: {"correct": [], "judged": [], "prompt_tokens": []} for c in CONDITIONS}
     echo_pairs, asked, empty, calls, seen, details = [], 0, 0, 0, 0, []
     pick = bench.POLICIES["cutoff 0.5"]
     for case in cases:
@@ -74,19 +77,24 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
                             break
                         history.append(text); used += chunk_cost(text)
                     product = m.retrieve(q["q"], log=False)
+                    texts_by_id = {i + 1: t for i, t in enumerate(messages)}
+                    win_ids = sorted({j for c in cands[:3] for j in (c[0] - 1, c[0], c[0] + 1) if j in texts_by_id})
                     memory = {
                         "no memory": [],
                         "full history": list(reversed(history)),
                         "cutoff 0.5": [c[1] for c in chosen],
                         "product (budget 400)": [c["text"] for c in product["chunks"]],
                         "cutoff 0.5, short forms": [make_gist(c[1]) or c[1] for c in chosen],
+                        "top-3 +-1": [texts_by_id[i] for i in win_ids],
+                        "top-10": [c[1] for c in cands[:10]],
                     }
                     reply_for_echo = ""
                     needed_ids = {n + 1 for n in q.get("needed", [])}
                     loaded_ids = {
                         "full history": set(range(len(messages) - len(history) + 1, len(messages) + 1)),
                         "cutoff 0.5": {c[0] for c in chosen}, "cutoff 0.5, short forms": {c[0] for c in chosen},
-                        "product (budget 400)": {c["id"] for c in product["chunks"]}, "no memory": set()}
+                        "product (budget 400)": {c["id"] for c in product["chunks"]}, "no memory": set(),
+                        "top-3 +-1": set(win_ids), "top-10": {c[0] for c in cands[:10]}}
                     detail = {"question": q["q"], "gold": q["answers"][:2], "conditions": {}}
                     details.append(detail)
                     for cond, lines in memory.items():
@@ -97,6 +105,10 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
                         calls += 1; empty += not reply.strip()
                         acc[cond]["correct"].append(is_correct(reply, q["answers"]))
                         acc[cond]["prompt_tokens"].append(est_tokens(prompt))
+                        if judge:
+                            verdict = complete(JUDGE_PROMPT.format(question=q["q"], gold=q["answers"][0], reply=reply[:400])) or ""
+                            calls += 1
+                            acc[cond]["judged"].append(verdict.strip().lower().startswith("yes"))
                         detail["conditions"][cond] = {
                             "correct": acc[cond]["correct"][-1], "reply": " ".join(reply.split())[:200],
                             "needed_message_loaded": (bool(needed_ids) and needed_ids <= loaded_ids[cond])}
@@ -113,7 +125,8 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
                     os.environ["PMG_DATA"] = saved
         if asked >= limit:
             break
-    rows = [{"condition": c, "accuracy": statistics.mean(a["correct"]), "mean_prompt_tokens": statistics.mean(a["prompt_tokens"])}
+    rows = [{"condition": c, "accuracy": statistics.mean(a["correct"]), "mean_prompt_tokens": statistics.mean(a["prompt_tokens"]),
+             "judge_accuracy": statistics.mean(a["judged"]) if a["judged"] else None}
             for c, a in acc.items() if a["correct"]]
     tp = sum(e and n for e, n in echo_pairs); fp = sum(e and not n for e, n in echo_pairs)
     fn = sum((not e) and n for e, n in echo_pairs); tn = sum((not e) and (not n) for e, n in echo_pairs)
@@ -124,9 +137,11 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
 
 
 def format_report(rep: dict) -> str:
+    judged = any(r.get("judge_accuracy") is not None for r in rep["rows"])
     out = [f"{rep['questions']} questions answered under each condition.", "",
-           f"{'condition':<28}{'accuracy':>10}{'prompt tokens':>16}"]
-    out += [f"{r['condition']:<28}{r['accuracy']:>10.3f}{r['mean_prompt_tokens']:>16.0f}" for r in rep["rows"]]
+           f"{'condition':<28}{'accuracy':>10}{'prompt tokens':>16}" + (f"{'judge':>10}" if judged else "")]
+    out += [f"{r['condition']:<28}{r['accuracy']:>10.3f}{r['mean_prompt_tokens']:>16.0f}"
+            + (f"{r['judge_accuracy']:>10.3f}" if judged and r.get('judge_accuracy') is not None else "") for r in rep["rows"]]
     e = rep["echo_check"]
     if e["loaded_chunks"]:
         out += ["", f"Waste estimate versus ground truth over {e['loaded_chunks']} loaded chunks (cutoff 0.5): "
@@ -143,5 +158,6 @@ def format_report(rep: dict) -> str:
             for cond, v in d["conditions"].items():
                 out.append(f"   [{cond}] needed message loaded: {'yes' if v['needed_message_loaded'] else 'no'}; "
                            f"correct: {'yes' if v['correct'] else 'no'}; reply: {v['reply']}")
-    out += ["", "Accuracy uses answer containment or word-overlap F1 >= 0.5, not a model judge."]
+    out += ["", "Accuracy uses answer containment or word-overlap F1 >= 0.5. The judge column (if shown) is the answering model "
+                "grading itself, which is lenient and biased; treat it as a second number, not the main one."]
     return "\n".join(out)

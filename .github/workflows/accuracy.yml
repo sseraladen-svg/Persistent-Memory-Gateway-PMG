@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       questions:
-        description: "Questions to ask (100 is enough for a verdict; each costs about 3 model calls)"
+        description: "Questions to ask (100 is enough for a verdict; each costs about 10 model calls with the judge on, a few cents on gpt-4o-mini)"
         default: "100"
       model:
         description: "Model ID on the endpoint"
@@ -41,7 +41,7 @@ jobs:
           test -n "$PMG_LLM_KEY" || { echo "Add the PMG_LLM_KEY secret first (see the top of this file)"; exit 1; }
           STRIDE=$(python3 -c "print(max(1, 1981 // int('${{ inputs.questions }}')))")
           pmg bench-llm locomo10.json --limit ${{ inputs.questions }} --stride "$STRIDE" \
-            --conditions "full history,cutoff 0.5,product (budget 400)" \
+            --conditions "full history,product (budget 400),cutoff 0.5,top-3 +-1,top-10" --judge \
             --json accuracy.json | tee accuracy.txt
           { echo '```'; cat accuracy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
