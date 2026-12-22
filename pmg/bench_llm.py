@@ -79,7 +79,7 @@ def _memory_block(lines: list[str]) -> str:
 
 
 def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 12000, conditions=None, stride: int = 1,
-        judge: bool = False) -> dict:
+        judge: bool = False, shard: tuple[int, int] = (0, 1)) -> dict:
     extra = [c for c in (conditions or ()) if c not in CONDITIONS and re.fullmatch(r"top-\d+ \+-\d+", c)]
     acc = {c: {"correct": [], "lenient": [], "judged": [], "prompt_tokens": []} for c in (*CONDITIONS, *extra)}
     echo_pairs, asked, empty, calls, seen, details = [], 0, 0, 0, 0, []
@@ -96,8 +96,15 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
                     seen += 1
                     if (seen - 1) % max(1, stride):
                         continue  # take every stride-th question, so a small sample covers every conversation
+                    picked = (seen - 1) // max(1, stride)
+                    if picked % shard[1] != shard[0]:
+                        continue  # E14: this machine takes only its share of the sample (shard i of n)
                     asked += 1
                     print(f"question {asked}/{limit}", file=sys.stderr, flush=True)
+                    if asked > 1 and (asked - 1) % 5 == 0:  # running totals survive a cancelled run
+                        print("partial " + str(asked - 1) + " questions: " + "; ".join(
+                            f"{c} strict {sum(a['correct'])}/{len(a['correct'])} lenient {sum(a['lenient'])} judged {sum(a['judged'])}"
+                            for c, a in acc.items() if a["correct"]), file=sys.stderr, flush=True)
                     cands = m.candidates(q["q"], bench.POOL)
                     chosen = pick(cands)
                     history, used = [], 0

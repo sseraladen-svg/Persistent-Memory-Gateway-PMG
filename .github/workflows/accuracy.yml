@@ -26,6 +26,9 @@ on:
       conditions:
         description: "Conditions for the ollama provider (comma separated)"
         default: "no memory,product (budget 400),cutoff 0.5,top-3 +-1,top-10"
+      shard:
+        description: "i/n: this run answers every n-th sampled question starting at i (run 0/2 and 1/2 in parallel to halve the time)"
+        default: "0/1"
       stride:
         description: "Ask every Nth answerable question (19 reproduces E12 run 1)"
         default: "19"
@@ -66,7 +69,7 @@ jobs:
             test -n "$PMG_LLM_KEY" || { echo "Add the PMG_LLM_KEY secret first"; exit 1; }
           fi
           DATED=""; [ "${{ inputs.dated }}" = "true" ] && DATED="--dated"
-          pmg bench-llm locomo10.json --limit ${{ inputs.questions }} --stride "${{ inputs.stride }}" $DATED \
+          pmg bench-llm locomo10.json --limit ${{ inputs.questions }} --stride "${{ inputs.stride }}" --shard "${{ inputs.shard }}" $DATED \
             --conditions "$CONDS" --judge --details --json accuracy.json | tee accuracy.txt
           { echo '```'; cat accuracy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

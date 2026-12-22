@@ -183,6 +183,13 @@ class KitTests(IsolatedTestCase):
         self.assertEqual([r["condition"] for r in rep["rows"]], ["top-5 +-2"])
         self.assertIn("lenient_accuracy", rep["rows"][0])
 
+    def test_shards_split_the_sample_without_overlap(self):
+        cases = bench.from_generic(DATA)
+        a = bench_llm.run(cases, lambda p: "Ravi", limit=10, conditions=("product (budget 400)",), shard=(0, 2))
+        b = bench_llm.run(cases, lambda p: "Ravi", limit=10, conditions=("product (budget 400)",), shard=(1, 2))
+        both = bench_llm.run(cases, lambda p: "Ravi", limit=10, conditions=("product (budget 400)",))
+        self.assertEqual(a["questions"] + b["questions"], both["questions"])
+
 
 if __name__ == "__main__":
     unittest.main()
