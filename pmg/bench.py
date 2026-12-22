@@ -29,6 +29,7 @@ BETAS = (0.3, 0.5, 0.7)
 POOL = 50
 MAX_CUTOFF_CHUNKS = 20
 WINDOW_K = (1, 2, 3, 5)  # E11: top-k hits plus the turn before and after each
+WIDE_WINDOWS = ((8, 1), (10, 1), (5, 2), (8, 2))  # E14: (hits, turns on each side)
 
 
 # ------------------------------------------------------------------ dataset adapters
@@ -251,7 +252,7 @@ def _hybrid(order, cands):
 
 
 def run(cases: list[dict], limit_questions: int = 0, embedder=None, ann: bool = False) -> dict:
-    names = [*POLICIES, *(f"top-{k} +-1" for k in WINDOW_K), "product (budget 400)"]
+    names = [*POLICIES, *(f"top-{k} +-1" for k in WINDOW_K), *(f"top-{k} +-{r}" for k, r in WIDE_WINDOWS), "product (budget 400)"]
     if embedder:
         names += [*(f"emb top-{k}" for k in EMB_K), *(f"emb margin {d}" for d in EMB_MARGINS),
                   *(f"hybrid top-{k}" for k in HYBRID_K), "hybrid cutoff 0.6"]
@@ -286,6 +287,10 @@ def run(cases: list[dict], limit_questions: int = 0, embedder=None, ann: bool = 
                     for k in WINDOW_K:
                         ids = sorted({j for c in cands[:k] for j in (c[0] - 1, c[0], c[0] + 1) if j in texts_by_id})
                         _record(acc[f"top-{k} +-1"], q, set(ids), " ".join(texts_by_id[i] for i in ids),
+                                sum(chunk_cost(texts_by_id[i]) for i in ids), search_ms)
+                    for k, r in WIDE_WINDOWS:
+                        ids = sorted({j for c in cands[:k] for j in range(c[0] - r, c[0] + r + 1) if j in texts_by_id})
+                        _record(acc[f"top-{k} +-{r}"], q, set(ids), " ".join(texts_by_id[i] for i in ids),
                                 sum(chunk_cost(texts_by_id[i]) for i in ids), search_ms)
                     if embedder:
                         import numpy as np

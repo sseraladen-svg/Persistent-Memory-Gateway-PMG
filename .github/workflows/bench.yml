@@ -18,7 +18,7 @@ jobs:
       - run: curl -fsSL -o locomo10.json https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
       - name: Undated (as in E3/E11)
         run: pmg bench locomo10.json | tee plain.txt
-      - name: Dated (E13)
+      - name: Dated (E13, E14)
         run: pmg bench locomo10.json --dated | tee dated.txt
       - run: |
-          { echo '## Undated'; echo '```'; cat plain.txt; echo '```'; echo '## Dated (E13)'; echo '```'; cat dated.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## Undated'; echo '```'; cat plain.txt; echo '```'; echo '## Dated (E13, E14)'; echo '```'; cat dated.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

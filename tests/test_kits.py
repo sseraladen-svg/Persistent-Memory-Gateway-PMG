@@ -174,6 +174,15 @@ class KitTests(IsolatedTestCase):
         self.assertEqual(plain, ["Caroline: I went to a support group"])
         self.assertEqual(dated, ["[8 May 2023] Caroline: I went to a support group (shared a photo: a rainbow flag)"])
 
+    def test_lenient_score_and_wide_window_conditions(self):
+        self.assertTrue(bench_llm.is_correct_lenient("Cindy and Laura have written notes", ["Cindy, Laura"]))
+        self.assertTrue(bench_llm.is_correct_lenient("She was excited", ["excitement"]))
+        self.assertFalse(bench_llm.is_correct_lenient("It was on 8 May 2023", ["7 May 2023"]))
+        self.assertFalse(bench_llm.is_correct_lenient("I do not know", ["7 May 2023"]))
+        rep = bench_llm.run(bench.from_generic(DATA), lambda p: "Ravi", limit=1, conditions=("top-5 +-2",))
+        self.assertEqual([r["condition"] for r in rep["rows"]], ["top-5 +-2"])
+        self.assertIn("lenient_accuracy", rep["rows"][0])
+
 
 if __name__ == "__main__":
     unittest.main()
