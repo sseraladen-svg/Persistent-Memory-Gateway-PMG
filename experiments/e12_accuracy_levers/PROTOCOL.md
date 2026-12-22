@@ -38,3 +38,11 @@ Both are candidates for E13 if rule 2 fails.
 
 ## Outcome notes
 (none yet; run with the "Answer accuracy (manual)" workflow)
+
+## Amendment 1 (2026-12-22, written BEFORE the first run)
+No API key is available, so the run uses a free open model (qwen2.5:7b-instruct via Ollama) on a GitHub CPU runner. Passing the
+whole 12,000-token history to a CPU model for each question is not practical, so `full history` is NOT run on that runner. The
+validity check becomes: fewer than 20% empty replies AND the best condition's strict accuracy is at least 0.10 above `no memory`
+(a floor run without any memory). All other rules (100 questions, strict score is the main number, rule 1 adoption, rule 2 for
+62%) are unchanged. A 7B model is weaker than the API models used in published scores, so a miss on 0.62 would say nothing
+about whether a stronger answering model reaches it; the README will say which model produced the number.
