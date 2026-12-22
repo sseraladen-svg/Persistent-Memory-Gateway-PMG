@@ -1,0 +1,24 @@
+name: Retrieval benchmark (manual)
+
+# Measures tokens loaded and recall on LoCoMo (no model needed, about 2 minutes), with and without session dates / photo captions.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[mcp]" numpy
+      - run: curl -fsSL -o locomo10.json https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
+      - name: Undated (as in E3/E11)
+        run: pmg bench locomo10.json | tee plain.txt
+      - name: Dated (E13)
+        run: pmg bench locomo10.json --dated | tee dated.txt
+      - run: |
+          { echo '## Undated'; echo '```'; cat plain.txt; echo '```'; echo '## Dated (E13)'; echo '```'; cat dated.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

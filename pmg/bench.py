@@ -12,6 +12,8 @@ matches, so the differences come only from how many chunks each one loads.
 """
 from __future__ import annotations
 
+import re
+
 import json
 import os
 import statistics
@@ -42,18 +44,31 @@ def _answers(value) -> list[str]:
     return [str(a) for a in items if a is not None and str(a).strip()]
 
 
-def from_locomo(data: list) -> list[dict]:
+DATED = False  # E13: store each LoCoMo message with its session date and photo caption (set by the --dated flag)
+
+
+def _short_date(raw: str) -> str:
+    """'1:56 pm on 8 May, 2023' -> '8 May 2023'; anything else is kept as it is."""
+    m = re.search(r"(\d{1,2}) ([A-Za-z]+),? (\d{4})", raw or "")
+    return f"{m.group(1)} {m.group(2)} {m.group(3)}" if m else (raw or "").strip()
+
+
+def from_locomo(data: list, dated: bool | None = None) -> list[dict]:
+    dated = DATED if dated is None else dated
     cases = []
     for sample in data:
         conv, messages, index = sample.get("conversation", {}), [], {}
         sessions = sorted((k for k in conv if k.startswith("session_") and isinstance(conv[k], list)),
                           key=lambda k: int(k.split("_")[1]) if k.split("_")[1].isdigit() else 0)
         for key in sessions:
+            when = _short_date(str(conv.get(f"{key}_date_time", ""))) if dated else ""
             for turn in conv[key]:
                 text = str(turn.get("text", "")).strip()
+                if dated and turn.get("blip_caption"):
+                    text = f"{text} (shared a photo: {str(turn['blip_caption']).strip()})".strip()
                 if text:
                     index[turn.get("dia_id")] = len(messages)
-                    messages.append(f"{turn.get('speaker', '')}: {text}")
+                    messages.append((f"[{when}] " if when else "") + f"{turn.get('speaker', '')}: {text}")
         questions, skipped = [], 0
         for qa in sample.get("qa", []):
             ids = [i.strip() for e in qa.get("evidence", []) for i in str(e).replace(";", " ").split()]

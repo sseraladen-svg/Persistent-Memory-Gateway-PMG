@@ -104,6 +104,7 @@ def cmd_mcp(args):
 
 def cmd_bench(args):
     from . import bench
+    bench.DATED = bool(getattr(args, "dated", False))
     try:
         cases = bench.load_dataset(args.file, args.format)
     except (OSError, ValueError) as err:
@@ -124,6 +125,7 @@ def cmd_bench(args):
 
 def cmd_bench_llm(args):
     from . import bench, bench_llm
+    bench.DATED = bool(getattr(args, "dated", False))
     complete = from_env()
     if complete is None:
         print("Set PMG_LLM_BASE_URL and PMG_LLM_MODEL (and PMG_LLM_KEY if needed) so questions can be answered.", file=sys.stderr)
@@ -160,6 +162,7 @@ def _tokens_at_recall(topk, recall):
 def cmd_validate(args):
     """One command for the user's machine: runs every real-data check that is possible and writes one report."""
     from . import bench, bench_llm
+    bench.DATED = bool(getattr(args, "dated", False))
     try:
         cases = bench.load_dataset(args.file, args.format)
     except (OSError, ValueError) as err:
@@ -242,6 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("rules", help="validate rules.json and show its location").set_defaults(func=cmd_rules)
 
     s = sub.add_parser("bench", help="measure tokens loaded and recall on a dataset (LoCoMo, LongMemEval or generic JSON)")
+    s.add_argument("--dated", action="store_true", help="LoCoMo: store each message with its session date and photo caption (E13)")
     s.add_argument("file"); s.add_argument("--format", default="auto", choices=["auto", "generic", "locomo", "longmemeval"])
     s.add_argument("--limit", type=int, default=0, help="stop after this many questions"); s.add_argument("--json")
     s.add_argument("--embeddings", help="add embedding and hybrid rows: 'http' or 'st:<model>' (needs numpy)")
@@ -249,6 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_bench)
 
     s = sub.add_parser("bench-llm", help="answer questions with a real model under each memory policy (costs API calls)")
+    s.add_argument("--dated", action="store_true", help="LoCoMo: store each message with its session date and photo caption (E13)")
     s.add_argument("file"); s.add_argument("--format", default="auto", choices=["auto", "generic", "locomo", "longmemeval"])
     s.add_argument("--limit", type=int, default=30, help="questions to ask (each costs about 5 model calls)")
     s.add_argument("--max-history-tokens", type=int, default=12000); s.add_argument("--json")
@@ -259,6 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_bench_llm)
 
     s = sub.add_parser("validate", help="run all real-data checks on a dataset and write one report to paste back")
+    s.add_argument("--dated", action="store_true", help="LoCoMo: store each message with its session date and photo caption (E13)")
     s.add_argument("file"); s.add_argument("--format", default="auto", choices=["auto", "generic", "locomo", "longmemeval"])
     s.add_argument("--limit", type=int, default=0); s.add_argument("--embeddings"); s.add_argument("--llm", action="store_true")
     s.add_argument("--llm-limit", type=int, default=30); s.add_argument("--out", default="pmg-validation.md")

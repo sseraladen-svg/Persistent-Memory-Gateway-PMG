@@ -22,8 +22,8 @@ from .textutil import est_tokens, make_gist
 CONDITIONS = ("no memory", "full history", "cutoff 0.5", "product (budget 400)", "cutoff 0.5, short forms", "top-3 +-1", "top-10")
 JUDGE_PROMPT = ("Question: {question}\nExpected answer: {gold}\nModel answer: {reply}\n"
                 "Is the model answer correct, meaning it gives the same fact as the expected answer? Reply with one word: yes or no.")
-PROMPT = ("Answer the question in one short sentence, using only the memory below when it helps. If the memory does not "
-          "contain the answer, say you do not know.\n\nMemory:\n{memory}\n\nQuestion: {question}\nAnswer:")
+PROMPT = ("Answer the question in one short sentence, using only the memory below when it helps. A date in square brackets "
+          "is when that message was sent. If the memory does not contain the answer, say you do not know.\n\nMemory:\n{memory}\n\nQuestion: {question}\nAnswer:")
 
 
 def _norm(s: str) -> list[str]:

@@ -165,6 +165,15 @@ class KitTests(IsolatedTestCase):
         self.assertEqual(rows["top-10"]["accuracy"], 1.0)
         self.assertIn("judge", bench_llm.format_report({**rep, "show_details": False}))
 
+    def test_locomo_dated_adds_session_date_and_photo_caption(self):
+        data = [{"conversation": {"session_1_date_time": "1:56 pm on 8 May, 2023", "session_1": [
+            {"speaker": "Caroline", "dia_id": "D1:1", "text": "I went to a support group", "blip_caption": "a rainbow flag"}]},
+            "qa": [{"question": "When did Caroline go?", "answer": "7 May 2023", "evidence": ["D1:1"]}]}]
+        plain = bench.from_locomo(data)[0]["messages"]
+        dated = bench.from_locomo(data, dated=True)[0]["messages"]
+        self.assertEqual(plain, ["Caroline: I went to a support group"])
+        self.assertEqual(dated, ["[8 May 2023] Caroline: I went to a support group (shared a photo: a rainbow flag)"])
+
 
 if __name__ == "__main__":
     unittest.main()
