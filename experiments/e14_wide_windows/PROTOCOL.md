@@ -45,3 +45,13 @@ product (budget 400): strict 25/81 = 0.309, lenient 39/81 = 0.481, self-judge 34
 top-8 +-2: strict 34/81 = 0.420, lenient 52/81 = 0.642, self-judge 45/81 = 0.556, about 1470 prompt tokens.
 Goal rule: lenient 0.642 >= 0.62, but on 81 questions (< 100), so it is NOT yet a claim. Strict (0.420) and self-judge (0.556) do not reach 0.62.
 The confirmation run (stride 15, about 102 questions, a different sample) is launched next; its numbers are the ones to report.
+
+Confirmation run (four shards, GitHub runs 51508443618 / 51508446098 / 51508449120 / 51508452410, 2026-12-24, same model, dated, stride 15,
+a different sample, **103 questions**). Combined from the shard tables:
+product (budget 400): strict 26/103 = 0.252, lenient 43/103 = 0.417, self-judge 28/103 = 0.272, about 340 prompt tokens.
+top-8 +-2: strict 38/103 = 0.369, lenient 65/103 = 0.631, self-judge 50/103 = 0.485, about 1530 prompt tokens.
+Goal rule: lenient 0.631 >= 0.62 on 103 questions: MET on the lenient metric. The 95% interval is roughly 0.54 to 0.72, so the true value may be
+below 0.62. Strict (0.369) and self-judge (0.485) are NOT >= 0.62. Both runs together (184 questions, two samples): lenient 117/184 = 0.636.
+Limits: one small answering model (qwen2.5:7b); lenient was defined after reading E13 replies (disclosed above, fixed before this run); the setting
+loads about 1,500 tokens (5.7% of the LoCoMo history), not the 218-token product policy; it is a benchmark policy in `pmg bench`, not yet a product
+setting (E12 rule 1 needs <= 800 tokens, so it is not adopted as the default).

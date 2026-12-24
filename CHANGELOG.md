@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- E13/E14 recorded: `--dated`, wide windows (`top-8 +-2`), lenient score, `--shard`. Best measured: lenient 0.631 on 103 LoCoMo questions (qwen2.5:7b, about 1,530 tokens); strict 0.369. README states the limits.
+
 - E12 run 1 recorded (81 LoCoMo questions, qwen2.5:7b): best strict accuracy 0.383, product 0.333; the 62% goal was not reached. README states this.
 
 - E12 registered (`experiments/e12_accuracy_levers`): `bench-llm` gains the `top-3 +-1` and `top-10` conditions and an optional `--judge` score; the manual accuracy workflow runs all of them with the judge on.
