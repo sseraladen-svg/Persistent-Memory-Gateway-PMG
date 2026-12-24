@@ -4,6 +4,7 @@
 
 - Opt-in accuracy preset: `PMG_PRESET=accuracy` (or `Memory.apply_preset("accuracy")`). Measured through the real retrieval path on LoCoMo: recall 0.822 at 1,398 tokens (default 0.578 at 273).
 
+- E15 recorded: PMG vs plain embedding search on the same 103 LoCoMo questions (qwen2.5:7b). Accuracy preset lenient 0.563 / strict 0.350 vs embedding top-30 0.485 / 0.311 (about 15% more tokens, small sample); default 0.437 lenient at 340 tokens vs embedding top-10 0.369 at 484. Not a comparison with other memory products.
 - E13/E14 recorded: `--dated`, wide windows (`top-8 +-2`), lenient score, `--shard`. Best measured: lenient 0.631 on 103 LoCoMo questions (qwen2.5:7b, about 1,530 tokens); strict 0.369. README states the limits.
 
 - E12 run 1 recorded (81 LoCoMo questions, qwen2.5:7b): best strict accuracy 0.383, product 0.333; the 62% goal was not reached. README states this.
