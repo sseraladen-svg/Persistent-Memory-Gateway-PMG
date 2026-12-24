@@ -35,4 +35,13 @@ metric, condition or sample is chosen after seeing results beyond this rule.
 Model (7B, CPU), prompt wording, judge prompt, stride 19 for the first test, the 400-token product policy as default.
 
 ## Outcome notes
-(none yet)
+Retrieval run (GitHub run 51049233845, LoCoMo, dated, 1981 questions): recall / mean tokens: product 0.578 / 273; top-3 +-1 0.678 / 368;
+top-5 +-1 0.730 / 591; top-8 +-1 0.777 / 926; top-10 +-1 0.797 / 1149; top-5 +-2 0.791 / 930; top-8 +-2 0.832 / 1449. Selection rule picks
+**top-8 +-2** (the only policy with recall >= 0.80 and <= 1500 tokens; top-10 +-1 missed by 0.003).
+
+Answer run 1 (four shards, GitHub runs 51085766260 / 51085772118 / 51085777053 / 51085781369, 2026-12-22, qwen2.5:7b, dated, stride 19, 81
+questions; an earlier unsharded run was cancelled by the user after 2 h 53 min and produced no result). Combined from the shard tables:
+product (budget 400): strict 25/81 = 0.309, lenient 39/81 = 0.481, self-judge 34/81 = 0.420, about 330 prompt tokens.
+top-8 +-2: strict 34/81 = 0.420, lenient 52/81 = 0.642, self-judge 45/81 = 0.556, about 1470 prompt tokens.
+Goal rule: lenient 0.642 >= 0.62, but on 81 questions (< 100), so it is NOT yet a claim. Strict (0.420) and self-judge (0.556) do not reach 0.62.
+The confirmation run (stride 15, about 102 questions, a different sample) is launched next; its numbers are the ones to report.
