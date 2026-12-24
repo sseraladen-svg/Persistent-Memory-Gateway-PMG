@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opt-in accuracy preset: `PMG_PRESET=accuracy` (or `Memory.apply_preset("accuracy")`). Measured through the real retrieval path on LoCoMo: recall 0.822 at 1,398 tokens (default 0.578 at 273).
+
 - E13/E14 recorded: `--dated`, wide windows (`top-8 +-2`), lenient score, `--shard`. Best measured: lenient 0.631 on 103 LoCoMo questions (qwen2.5:7b, about 1,530 tokens); strict 0.369. README states the limits.
 
 - E12 run 1 recorded (81 LoCoMo questions, qwen2.5:7b): best strict accuracy 0.383, product 0.333; the 62% goal was not reached. README states this.

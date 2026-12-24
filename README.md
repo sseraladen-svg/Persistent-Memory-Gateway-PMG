@@ -349,9 +349,14 @@ Settings on the `Memory` object, for developers:
 | Setting | Default | Meaning |
 |---|---|---|
 | `supersede` | on | Replace a note when a new one changes only its trailing value. |
-| `neighbours` | 0 (off) | Also load the raw message before and after the top N matches. Helped on LoCoMo, not on LongMemEval. |
+| `neighbours` / `neighbour_radius` | 0 (off) / 1 | Also load the raw messages around the top N matches. Helped on LoCoMo, not on LongMemEval. The accuracy preset uses 8 and 2. |
 | `common_df` | 0 (off) | Drop very common query words. Faster at 100,000 chunks, not adopted by default. |
 | `evidence_rule` | off | Load nothing unless the matches share informative words. Did not pass its test. |
+
+**Accuracy preset (opt-in).** Set `PMG_PRESET=accuracy` before starting `pmg mcp` or `pmg proxy` to load the 8 best matches plus 2 raw messages on
+each side, up to 1,700 tokens, instead of 400. On LoCoMo it found 82% of the needed messages (58% for the default) and, with a small open model, scored
+63% on a lenient match / 37% strict, against 42% / 25% for the default (see `experiments/e14_wide_windows`). It costs about four times the tokens.
+In PowerShell: `$env:PMG_PRESET="accuracy"`. It needs raw messages in the log, which every normal save and the proxy already write.
 
 To classify with a model, set `PMG_LLM_BASE_URL` and `PMG_LLM_MODEL` (and `PMG_LLM_KEY` if needed) to any
 OpenAI-compatible endpoint, such as a local Ollama model.
