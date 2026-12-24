@@ -26,6 +26,9 @@ on:
       conditions:
         description: "Conditions for the ollama provider (comma separated)"
         default: "no memory,product (budget 400),cutoff 0.5,top-3 +-1,top-10"
+      embeddings:
+        description: "For conditions named 'embedding top-K': st:all-MiniLM-L6-v2 (installs sentence-transformers). Leave empty otherwise."
+        default: ""
       shard:
         description: "i/n: this run answers every n-th sampled question starting at i (run 0/2 and 1/2 in parallel to halve the time)"
         default: "0/1"
@@ -49,6 +52,9 @@ jobs:
         run: pip install -e ".[mcp]"
       - name: Download LoCoMo
         run: curl -fsSL -o locomo10.json https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
+      - name: Install sentence-transformers
+        if: ${{ inputs.embeddings != '' }}
+        run: pip install sentence-transformers
       - name: Start Ollama and pull the model
         if: ${{ inputs.provider == 'ollama' }}
         run: |
@@ -69,7 +75,8 @@ jobs:
             test -n "$PMG_LLM_KEY" || { echo "Add the PMG_LLM_KEY secret first"; exit 1; }
           fi
           DATED=""; [ "${{ inputs.dated }}" = "true" ] && DATED="--dated"
-          pmg bench-llm locomo10.json --limit ${{ inputs.questions }} --stride "${{ inputs.stride }}" --shard "${{ inputs.shard }}" $DATED \
+          EMB=""; [ -n "${{ inputs.embeddings }}" ] && EMB="--embeddings ${{ inputs.embeddings }}"
+          pmg bench-llm locomo10.json --limit ${{ inputs.questions }} --stride "${{ inputs.stride }}" --shard "${{ inputs.shard }}" $DATED ${EMB} \
             --conditions "$CONDS" --judge --details --json accuracy.json | tee accuracy.txt
           { echo '```'; cat accuracy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

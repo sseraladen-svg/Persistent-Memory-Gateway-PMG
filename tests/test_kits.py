@@ -190,6 +190,18 @@ class KitTests(IsolatedTestCase):
         both = bench_llm.run(cases, lambda p: "Ravi", limit=10, conditions=("product (budget 400)",))
         self.assertEqual(a["questions"] + b["questions"], both["questions"])
 
+    def test_accuracy_preset_and_embedding_conditions(self):
+        import numpy as np
+
+        def embed(texts):  # a stand-in embedder: one-hot on the first letter, so no model is needed
+            rows = np.zeros((len(texts), 26), dtype="float32")
+            for i, t in enumerate(texts):
+                rows[i, (ord(t.strip().lower()[0]) - 97) % 26] = 1.0
+            return rows
+        rep = bench_llm.run(bench.from_generic(DATA), lambda p: "Ravi", limit=1,
+                            conditions=("accuracy preset", "embedding top-2"), embedder=embed)
+        self.assertEqual({r["condition"] for r in rep["rows"]}, {"accuracy preset", "embedding top-2"})
+
 
 if __name__ == "__main__":
     unittest.main()

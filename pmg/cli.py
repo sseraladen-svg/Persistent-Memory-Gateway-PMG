@@ -124,7 +124,7 @@ def cmd_bench(args):
 
 
 def cmd_bench_llm(args):
-    from . import bench, bench_llm
+    from . import bench, bench_llm, embed
     bench.DATED = bool(getattr(args, "dated", False))
     complete = from_env()
     if complete is None:
@@ -138,7 +138,8 @@ def cmd_bench_llm(args):
     try:
         conds = [x.strip() for x in args.conditions.split(",")] if args.conditions else None
         report = bench_llm.run(cases, complete, args.limit, args.max_history_tokens, conds, args.stride, args.judge,
-                            tuple(int(x) for x in args.shard.split("/")))
+                            tuple(int(x) for x in args.shard.split("/")),
+                            embedder=embed.from_spec(args.embeddings) if args.embeddings else None)
     except (RuntimeError, OSError) as err:
         print(f"\nStopped: {err}", file=sys.stderr)
         return 1
@@ -260,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--max-history-tokens", type=int, default=12000); s.add_argument("--json")
     s.add_argument("--details", action="store_true", help="also print each question, gold answer, whether the needed message was loaded, and the model's reply")
     s.add_argument("--stride", type=int, default=1, help="ask every Nth question, to spread a small sample over all conversations")
+    s.add_argument("--embeddings", help="for conditions named 'embedding top-K': http | st:<model> (the usual embedding-search baseline)")
     s.add_argument("--shard", default="0/1", help="i/n: answer only every n-th sampled question starting at i, so n machines can split one sample")
     s.add_argument("--judge", action="store_true", help="also let the model grade each answer (one extra call; a second, lenient score)")
     s.add_argument("--conditions", help="comma-separated subset to run, e.g. 'full history,product (budget 400)' (fewer calls per question)")

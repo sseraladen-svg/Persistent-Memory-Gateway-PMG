@@ -19,7 +19,8 @@ from . import bench, waste
 from .store import chunk_cost
 from .textutil import est_tokens, make_gist
 
-CONDITIONS = ("no memory", "full history", "cutoff 0.5", "product (budget 400)", "cutoff 0.5, short forms", "top-3 +-1", "top-10")
+CONDITIONS = ("no memory", "full history", "cutoff 0.5", "product (budget 400)", "cutoff 0.5, short forms", "top-3 +-1", "top-10",
+              "accuracy preset")
 JUDGE_PROMPT = ("Question: {question}\nExpected answer: {gold}\nModel answer: {reply}\n"
                 "Is the model answer correct, meaning it gives the same fact as the expected answer? Reply with one word: yes or no.")
 PROMPT = ("Answer the question in one short sentence, using only the memory below when it helps. A date in square brackets "
@@ -79,8 +80,8 @@ def _memory_block(lines: list[str]) -> str:
 
 
 def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 12000, conditions=None, stride: int = 1,
-        judge: bool = False, shard: tuple[int, int] = (0, 1)) -> dict:
-    extra = [c for c in (conditions or ()) if c not in CONDITIONS and re.fullmatch(r"top-\d+ \+-\d+", c)]
+        judge: bool = False, shard: tuple[int, int] = (0, 1), embedder=None) -> dict:
+    extra = [c for c in (conditions or ()) if c not in CONDITIONS and re.fullmatch(r"(top-\d+ \+-\d+|embedding top-\d+)", c)]
     acc = {c: {"correct": [], "lenient": [], "judged": [], "prompt_tokens": []} for c in (*CONDITIONS, *extra)}
     echo_pairs, asked, empty, calls, seen, details = [], 0, 0, 0, 0, []
     pick = bench.POLICIES["cutoff 0.5"]
@@ -90,6 +91,7 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
             saved = os.environ.get("PMG_DATA")
             try:
                 m = bench._build_store(messages, d)
+                vectors = embedder(messages) if embedder and any(c.startswith("embedding") for c in extra) else None
                 for q in case["questions"]:
                     if asked >= limit or not q.get("answers"):
                         continue
@@ -131,7 +133,22 @@ def run(cases: list[dict], complete, limit: int = 30, max_history_tokens: int = 
                         "cutoff 0.5": {c[0] for c in chosen}, "cutoff 0.5, short forms": {c[0] for c in chosen},
                         "product (budget 400)": {c["id"] for c in product["chunks"]}, "no memory": set(),
                         "top-3 +-1": set(win_ids), "top-10": {c[0] for c in cands[:10]}}
+                    m.apply_preset("accuracy")  # E15: the product's own accuracy setting, through the real retrieval path
+                    preset = m.retrieve(q["q"], log=False)
+                    m.apply_preset(None)
+                    memory["accuracy preset"] = [c["text"] for c in preset["chunks"]]
+                    loaded_ids["accuracy preset"] = {c["raw_id"] for c in preset["chunks"] if c.get("raw_id")}
+                    order = None
                     for c in extra:
+                        if c.startswith("embedding"):  # E15: the usual embedding-search baseline (plain top-K by cosine similarity)
+                            if vectors is None:
+                                continue
+                            if order is None:
+                                order = (vectors @ embedder([q["q"]])[0]).argsort()[::-1]
+                            k = int(re.findall(r"\d+", c)[0])
+                            ids = [int(i) + 1 for i in order[:k]]
+                            memory[c] = [texts_by_id[i] for i in ids]; loaded_ids[c] = set(ids)
+                            continue
                         k, r = map(int, re.findall(r"\d+", c))
                         ids = sorted({j for h in cands[:k] for j in range(h[0] - r, h[0] + r + 1) if j in texts_by_id})
                         memory[c] = [texts_by_id[i] for i in ids]; loaded_ids[c] = set(ids)
