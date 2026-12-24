@@ -213,6 +213,8 @@ def _build_store(messages: Iterable[str], directory: str) -> Memory:
             cur = c.execute("INSERT INTO chunks (kind,text,norm,tags,created_at,updated_at) VALUES ('fact',?,?,?,?,?)",
                             (text, norm, " ".join(unique_keywords(text, 6)), now, now))
             c.execute("INSERT INTO chunks_fts(rowid,text,tags) VALUES (?,?,?)", (cur.lastrowid, text, ""))
+            raw = c.execute("INSERT INTO raw (ts, source, text, chunk_id) VALUES (?,?,?,?)", (now, "bench", text, cur.lastrowid)).lastrowid
+            c.execute("UPDATE chunks SET raw_id = ? WHERE id = ?", (raw, cur.lastrowid))  # raw id = chunk id = message index + 1
     return m
 
 
@@ -252,7 +254,8 @@ def _hybrid(order, cands):
 
 
 def run(cases: list[dict], limit_questions: int = 0, embedder=None, ann: bool = False) -> dict:
-    names = [*POLICIES, *(f"top-{k} +-1" for k in WINDOW_K), *(f"top-{k} +-{r}" for k, r in WIDE_WINDOWS), "product (budget 400)"]
+    names = [*POLICIES, *(f"top-{k} +-1" for k in WINDOW_K), *(f"top-{k} +-{r}" for k, r in WIDE_WINDOWS), "product (budget 400)",
+             "product (accuracy preset)"]
     if embedder:
         names += [*(f"emb top-{k}" for k in EMB_K), *(f"emb margin {d}" for d in EMB_MARGINS),
                   *(f"hybrid top-{k}" for k in HYBRID_K), "hybrid cutoff 0.6"]
@@ -308,6 +311,13 @@ def run(cases: list[dict], limit_questions: int = 0, embedder=None, ann: bool = 
                     r = m.retrieve(q["q"], log=False)
                     ms = (time.perf_counter() - t) * 1000
                     _record(acc["product (budget 400)"], q, {c["id"] for c in r["chunks"]},
+                            " ".join(c["text"] for c in r["chunks"]), r["tokens"], ms)
+                    m.apply_preset("accuracy")  # E14: the same retrieval the product uses with PMG_PRESET=accuracy
+                    t = time.perf_counter()
+                    r = m.retrieve(q["q"], log=False)
+                    ms = (time.perf_counter() - t) * 1000
+                    m.apply_preset(None)
+                    _record(acc["product (accuracy preset)"], q, {c["raw_id"] for c in r["chunks"] if c.get("raw_id")},
                             " ".join(c["text"] for c in r["chunks"]), r["tokens"], ms)
             finally:
                 if saved is None:

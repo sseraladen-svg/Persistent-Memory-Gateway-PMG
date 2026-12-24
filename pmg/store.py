@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import os
 import json
 import re
 import sqlite3
@@ -74,6 +75,13 @@ def chunk_cost(text: str) -> int:
     return est_tokens(text) + 2
 
 
+# E14: named settings. "accuracy" loads the 8 best matches plus 2 raw turns on each side (about 1,500 tokens): on LoCoMo with a 7B
+# model it scored 63% lenient / 37% strict against 42% / 25% for the 400-token default. Off unless asked for.
+PRESETS = {
+    "accuracy": {"default_budget": 1700, "max_chunks": 8, "neighbours": 8, "neighbour_radius": 2},
+}
+
+
 class Memory:
     def __init__(self, db_path: Optional[Path | str] = None):
         self.db_path = str(db_path or config.db_path())
@@ -81,6 +89,9 @@ class Memory:
         self.common_df = COMMON_TERM_DF  # 0 switches word pruning off
         self.evidence_rule: Optional[tuple[float, int]] = None  # (info_frac, rare_df); see experiments/e4_abstain
         self.neighbours = 0  # E11 candidate (passed on LoCoMo, not yet on LongMemEval): add the raw turn before/after the top N matches
+        self.neighbour_radius = 1  # raw turns taken on each side of a match (the "accuracy" preset uses 2)
+        self.default_budget = 0  # 0 = use the rules file budget
+        self.max_chunks = 0  # 0 = use the rules file limit
         self.supersede = True  # replace a note when a new one only changes the value at its end (E8c passed)
         self._common_cache: dict[str, tuple[bool, float]] = {}
         self._count_cache: dict[tuple[str, int], tuple[int, float]] = {}
@@ -90,6 +101,17 @@ class Memory:
         self._pending_last_used: dict[int, float] = {}
         self._pending_events: list[tuple] = []
         self._pending_since: Optional[float] = None
+        self.apply_preset(os.environ.get("PMG_PRESET") or None)
+
+    def apply_preset(self, name: Optional[str]) -> None:
+        """Switch a named setting on (see PRESETS), or back to the defaults with None. Unknown names raise ValueError."""
+        if name is not None and name not in PRESETS:
+            raise ValueError(f"unknown preset {name!r}; choose one of {sorted(PRESETS)}")
+        spec = PRESETS.get(name or "", {})
+        self.default_budget = spec.get("default_budget", 0)
+        self.max_chunks = spec.get("max_chunks", 0)
+        self.neighbours = spec.get("neighbours", 0)
+        self.neighbour_radius = spec.get("neighbour_radius", 1)
         ref = weakref.ref(self)
         atexit.register(lambda: ref() and ref()._flush_quietly())
         with self._db() as c:
@@ -224,8 +246,8 @@ class Memory:
         """
         started = time.perf_counter()
         rules = rules_mod.load()
-        budget = budget_tokens or rules["budget_tokens"]
-        max_chunks = rules["max_chunks"]
+        budget = budget_tokens or self.default_budget or rules["budget_tokens"]
+        max_chunks = self.max_chunks or rules["max_chunks"]
         always_cap = int(budget * rules["always_load_share"])
         now, picked, used = time.time(), [], 0
         with self._db() as c:
@@ -313,8 +335,8 @@ class Memory:
             src = c.execute("SELECT source FROM raw WHERE id = ?", (hit["raw_id"],)).fetchone()
             if not src:
                 continue
-            for r in c.execute("SELECT id, text FROM raw WHERE id IN (?, ?) AND source = ? ORDER BY id",
-                               (hit["raw_id"] - 1, hit["raw_id"] + 1, src["source"])):
+            for r in c.execute("SELECT id, text FROM raw WHERE id BETWEEN ? AND ? AND source = ? ORDER BY id",
+                               (hit["raw_id"] - self.neighbour_radius, hit["raw_id"] + self.neighbour_radius, src["source"])):
                 if r["id"] in seen or classify.unsafe_reason(r["text"], rules):
                     continue
                 cost = chunk_cost(r["text"])
