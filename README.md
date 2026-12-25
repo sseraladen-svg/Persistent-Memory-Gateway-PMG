@@ -401,13 +401,14 @@ python -m unittest discover -s tests -v     # run the tests
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: new ideas are accepted only
-after a test written in advance, and failed results are recorded, not hidden. See the [changelog](CHANGELOG.md) for
-what has changed.
+**Contributions are welcome**: issues, pull requests, tests, docs and re-runs of the experiments. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first: new ideas are accepted only after a test written in advance, and failed
+results are recorded, not hidden. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+See the [changelog](CHANGELOG.md) for what has changed.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). You may use, copy, change and sell it, including in closed products, as long as the licence notice stays.
 
 <div align="center">
 

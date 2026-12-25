@@ -1,7 +1,25 @@
 # Contributing to PMG
 
-Thanks for helping. PMG is a memory layer whose whole point is to cut token and compute waste without losing detail,
-so changes are judged by measurement, not by how good an idea sounds.
+**Contributions are welcome.** Bug reports, fixes, tests, documentation, new experiments and failed experiments that
+others can learn from are all useful. You do not need to be an expert: a clear issue or a typo fix helps.
+
+PMG is a memory layer whose whole point is to cut token and compute waste without losing detail, so changes are judged
+by measurement, not by how good an idea sounds.
+
+## Ways to help
+
+- **Try it and report what happened.** Real-world setup notes are the most valuable thing right now. The MCP server has
+  only been tested with test clients, not inside Claude Desktop, Cursor or ChatGPT (see [docs/LIMITATIONS.md](docs/LIMITATIONS.md)).
+- **Pick up open work:** retrieval for reworded questions, replacing changed words (not only numbers), a lookup cost that
+  does not grow with store size, per-user accounts, encryption at rest, and answer tests with a stronger model.
+- **Improve the docs** in plain words. If something confused you, it confused others.
+- **Re-run an experiment** on other data or models and send the result, even if it disagrees with ours.
+
+If you plan something big, open an issue first so the effort is not wasted.
+
+## Licence of contributions
+
+PMG is under the [MIT licence](LICENSE). By submitting a contribution you agree that it is released under the same licence.
 
 ## Setup
 
@@ -65,5 +83,11 @@ See [docs/BENCHMARKS.md](docs/BENCHMARKS.md). Do not commit dataset files or API
 ## Reporting problems
 
 Open an issue with the command you ran, what you expected and the full error text. Remove API keys before pasting.
-For a security problem, such as a way to get stored text treated as an instruction, describe it without a public
-exploit first.
+
+For a **security problem**, such as a way to get stored text treated as an instruction, do not open a public issue.
+Follow [SECURITY.md](SECURITY.md).
+
+## Be kind
+
+Be respectful and assume good faith. Disagree with the idea, not the person. Harassment or personal attacks are not
+tolerated, and the maintainer may remove comments or block accounts that do this.
