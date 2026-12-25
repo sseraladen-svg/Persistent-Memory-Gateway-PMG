@@ -13,13 +13,17 @@ only the few lines it needs, so conversations stay personal while token usage st
 [![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-2EA44F.svg)](pyproject.toml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Why PMG](#why-pmg) · [Quick start](#quick-start) · [Use it](#use-it-day-to-day) · [How it works](#how-it-works) · [Measured results](#measured-results) · [Strengths and limits](#advantages-limitations-and-how-to-overcome-them) · [Integrations](#integrations) · [Dashboard](#dashboard) · [Command line](#command-line) · [Design notes](#design-notes)
+[Why PMG](#why-pmg) · [Quick start](#quick-start) · [Use it](#use-it-day-to-day) · [How it works](#how-it-works) · [Measured results](#measured-results) · [Strengths and limits](#advantages-limitations-and-how-to-overcome-them) · [Integrations](#integrations) · [Dashboard](#dashboard) · [Command line](#command-line) · [Design notes](#design-notes) · [Findings](docs/FINDINGS.md) · [Limitations](docs/LIMITATIONS.md)
 
-<img src="docs/assets/dashboard-playground.png" alt="The PMG dashboard: a message is typed and a strip shows 45 of 400 tokens used by four memories." width="49%"> <img src="docs/assets/dashboard-memory.png" alt="The PMG memory list in dark mode, with each memory colour-coded by kind." width="49%">
+<img src="docs/assets/dashboard-overview.png" alt="The PMG overview page with counts, tokens per request, memories by kind, recent activity and backup buttons." width="49%"> <img src="docs/assets/dashboard-playground.png" alt="The PMG dashboard: a message is typed and a strip shows 45 of 400 tokens used by four memories." width="49%"> <img src="docs/assets/dashboard-memory.png" alt="The PMG memory list in dark mode, with each memory colour-coded by kind." width="49%">
 
 </div>
 
 ---
+
+> **Project status (2026-12-25): concluded.** The code, 137 tests and every experiment record are here. What was found,
+> including the failures, is in [docs/FINDINGS.md](docs/FINDINGS.md). What does not work or is unproven is in
+> [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Read those two pages before relying on any number in this README.
 
 ## Why PMG
 
@@ -233,7 +237,7 @@ All measured by us, on real data unless marked otherwise. Keyword search, produc
 | Lookup time | about 8 ms and 14 ms | real |
 | Lookup time at 100,000 stored chunks | median 14 ms (was 60 ms before the speed fixes) | synthetic store |
 | Outdated simple facts replaced | 95 of 100, with 0 wrong replacements | synthetic |
-| Tests | 119 passing (core, safety, concurrency, proxy, MCP, benchmarks) | n/a |
+| Tests | 137 passing (core, safety, concurrency, auth, proxy, MCP, dashboard, benchmarks) | n/a |
 
 For comparison on LoCoMo, a plain top-k keyword search needs about 183 tokens for 54% recall, 359 tokens for 62% and
 706 tokens for 68%. PMG's product setting sits on that same curve: its gain is the token reduction, not better matching.
@@ -262,7 +266,7 @@ with its rule written before it runs.
 | **Lookup time still grows with store size.** About 14 ms at 100,000 chunks, 4.4x slower than at 10,000. | The full-text query scans long lists for common words. | Select only the most informative query terms. Test an index that scans a small share of the vectors; our first index check read 7% to 12% of the data for 90% to 96% overlap, which is not yet enough, and was run on a small set. |
 | **Misses paraphrases.** "Canine" will not find "dog". | Keyword search matches words, not meaning. | Store a few synonyms or aliases with each chunk when it is saved. Try other embedding models and hybrid search on paraphrase-heavy data. |
 | **Replaces outdated notes only for simple values** such as dates and numbers. | The rule is a cheap text comparison. | Let an optional model assign a slot key to each fact when it is saved, one small call per save. Test it on messy real phrasing. |
-| **Answer accuracy depends on how much memory is loaded and how it is scored.** The 218-token default: 25% strict / 42% lenient. The wide setting (about 1,500 tokens): 37% strict / 63% lenient / 49% self-judged (103 LoCoMo questions, 7B model). | Keyword retrieval finds only 58% of the needed messages at 273 tokens (83% at 1,449), and a small model reasons poorly about relative dates. | A stronger answering model (the workflow takes an API key), and better retrieval for reworded questions (question expansion, short summaries written when saving, planned as E15). The wide setting is not yet a product preset. |
+| **Answer accuracy depends on how much memory is loaded and how it is scored.** The 218-token default: 25% strict / 42% lenient. The wide setting (about 1,500 tokens): 37% strict / 63% lenient / 49% self-judged (103 LoCoMo questions, 7B model). | Keyword retrieval finds only 58% of the needed messages at 273 tokens (83% at 1,449), and a small model reasons poorly about relative dates. | A stronger answering model (the workflow takes an API key), and better retrieval for reworded questions (question expansion, short summaries written when saving, not yet tried). The wide setting is available as the opt-in `PMG_PRESET=accuracy`. |
 | **The waste estimate is unvalidated.** | It guesses use from repeated words in the reply. | Compare it with the answer test's ground truth, which `pmg bench-llm` already prints. |
 | **Token counts are estimates** (about four characters per token). | No tokenizer is bundled, to keep zero dependencies. | Optional exact counting when a tokenizer is installed. |
 | **A poisoned model could store a plausible false fact.** | The safety checks catch instructions and secrets, not wrong facts. | Show where each memory came from, and flag new memories written by a model for your review in the dashboard. |
@@ -305,9 +309,12 @@ errors pass through.
 pmg dashboard
 ```
 
+- **Overview.** Memories stored, original messages kept, tokens loaded per request, percent saved, median lookup time, a
+  breakdown by kind, recent activity from the audit log, and one-click backup and restore.
 - **Playground.** Type a message and watch a strip fill with the memories PMG would add, measured against your token
   budget. Nothing is sent anywhere.
-- **Memory.** Search, add and delete what is stored. Deleting asks first.
+- **Memory.** Search, add and delete what is stored. Deleting asks first. "Show source" opens the original messages
+  behind a memory.
 - **Rules.** Edit the budget and limits, review each kind, or edit the whole rules file as JSON with validation.
 
 The usage line shows loaded tokens against everything stored, the number of raw messages kept, median lookup time and

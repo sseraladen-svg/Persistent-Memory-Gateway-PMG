@@ -99,6 +99,21 @@ details textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 .status.error { background: var(--danger); color: #fff; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0 0; padding: 0; list-style: none; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat b { display: block; font-size: 28px; letter-spacing: -0.02em; line-height: 1.15; }
+.stat span { color: var(--muted); font-size: 13px; }
+.mix { display: flex; height: 14px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); margin: 10px 0 6px; background: var(--surface); }
+.mix i { display: block; height: 100%; background: var(--seg); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+.log { list-style: none; margin: 10px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.log li { display: flex; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.log li:last-child { border-bottom: 0; }
+.log time { color: var(--muted); min-width: 92px; }
+.log .bad { color: var(--danger); font-weight: 600; }
+.source { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: 14px; }
+.source p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.source p:last-child { margin-bottom: 0; }
 @media (max-width: 640px) {
   nav { margin-left: -12px; width: 100%; }
   .toolbar, .addform { grid-template-columns: 1fr; }
@@ -112,6 +127,7 @@ details textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
   <header>
     <p class="brand">PMG<span>Persistent Memory Gateway</span></p>
     <nav aria-label="Sections">
+      <button data-view="overview">Overview</button>
       <button data-view="playground">Playground</button>
       <button data-view="memory">Memory</button>
       <button data-view="rules">Rules</button>
@@ -120,6 +136,25 @@ details textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
   <p class="usage" id="usage" aria-live="polite">Loading…</p>
 
   <main>
+    <section id="view-overview" hidden>
+      <h1>Overview</h1>
+      <p class="lede">What PMG is holding, what it costs per question, and what has happened lately.</p>
+      <ul class="stats" id="stats"></ul>
+      <h2>What is stored</h2>
+      <div class="mix" id="mix" role="img" aria-label="Memories by kind"></div>
+      <ul class="legend" id="legend"></ul>
+      <h2>Recent activity</h2>
+      <p class="hint" id="audit-note">Reads, saves and refused requests through the MCP server and the proxy. Memory text is never written to this log.</p>
+      <ul class="log" id="audit"></ul>
+      <h2>Back up or move your memory</h2>
+      <div class="row">
+        <button class="btn quiet" id="export" type="button">Download a backup</button>
+        <label class="btn quiet" for="import-file" style="margin:0;cursor:pointer">Restore from a backup</label>
+        <input type="file" id="import-file" accept="application/json,.json" class="sr">
+      </div>
+      <p class="hint">A backup holds each memory's kind and text. Restoring adds them again and skips anything that fails the safety checks.</p>
+    </section>
+
     <section id="view-playground" hidden>
       <h1>What gets loaded for a message</h1>
       <p class="lede">Type something you might say to an assistant. The strip below is the token budget; each coloured block is a memory PMG would add to that request.</p>
@@ -180,7 +215,7 @@ details textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
-const views = ["playground", "memory", "rules"];
+const views = ["overview", "playground", "memory", "rules"];
 let rules = null, debounce = null;
 
 async function api(method, path, body) {
@@ -228,11 +263,11 @@ const plural = (n, one, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? 
 
 /* ---------- navigation ---------- */
 function show(view) {
-  if (!views.includes(view)) view = "playground";
+  if (!views.includes(view)) view = "overview";
   for (const v of views) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll("nav button").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
-  ({ playground: runPlayground, memory: loadChunks, rules: renderRules })[view]();
+  ({ overview: renderOverview, playground: runPlayground, memory: loadChunks, rules: renderRules })[view]();
 }
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
 
@@ -254,6 +289,54 @@ async function loadStats() {
   }
   return s;
 }
+
+/* ---------- overview ---------- */
+function stat(value, label) { return h("li", { class: "stat" }, h("b", {}, value), h("span", {}, label)); }
+
+async function renderOverview() {
+  const s = await loadStats();
+  const grid = $("#stats"); grid.textContent = "";
+  grid.append(
+    stat(s.chunks.toLocaleString(), "memories stored"),
+    stat(s.raw_messages.toLocaleString(), "original messages kept word for word"),
+    stat(s.avg_injected_tokens === null ? "none yet" : `${s.avg_injected_tokens} tokens`, "loaded per request, on average"),
+    stat(s.saved_percent === null ? "none yet" : `${s.saved_percent}%`, "less than loading everything"),
+    stat(s.median_ms === null ? "none yet" : `${s.median_ms} ms`, "median lookup time"),
+    stat(s.requests.toLocaleString(), "requests handled"));
+  const mix = $("#mix"), legend = $("#legend"); mix.textContent = ""; legend.textContent = "";
+  for (const [kind, n] of Object.entries(s.kinds)) {
+    mix.append(h("i", { style: `width:${(n / s.chunks) * 100}%;--seg:${kindColor(kind)}`, title: `${kind}: ${n}` }));
+    legend.append(h("li", {}, h("span", { class: "chip", style: `--kc:${kindColor(kind)}` }, kind), ` ${n}`));
+  }
+  if (!s.chunks) legend.append(h("li", {}, "Nothing stored yet."));
+  const log = $("#audit"); log.textContent = "";
+  const { events } = await api("GET", "/api/audit");
+  if (!events.length) log.append(h("li", {}, "No activity recorded yet. Activity through the MCP server and the proxy appears here."));
+  for (const e of events.slice(0, 20)) {
+    const what = e.event === "auth_denied" ? "Request refused (wrong or missing token)" :
+      { retrieve: "Memory looked up", remember: e.stored ? "Memory saved" : "Save declined", forget: "Memory deleted",
+        expand: "Source opened", list: "Memories listed", tune: "Rules tuning requested" }[e.event] || e.event;
+    log.append(h("li", {}, h("time", {}, ago(e.t)), h("span", { class: e.event === "auth_denied" ? "bad" : "" }, what),
+      h("span", { class: "hint" }, e.door || "")));
+  }
+}
+$("#export").addEventListener("click", async () => {
+  try {
+    const data = await api("GET", "/api/export");
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+    const a = h("a", { href: url, download: "pmg-backup.json" }); document.body.append(a); a.click(); a.remove();
+    URL.revokeObjectURL(url); say(`Backup of ${plural(data.chunks.length, "memory", "memories")} downloaded.`);
+  } catch (e) { say(e.message, true); }
+});
+$("#import-file").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const r = await api("POST", "/api/import", JSON.parse(await file.text()));
+    say(`Restored ${plural(r.added, "memory", "memories")}${r.skipped ? `, skipped ${r.skipped}` : ""}.`);
+    await renderOverview();
+  } catch (err) { say(err instanceof SyntaxError ? "That is not a PMG backup file." : err.message, true); }
+  e.target.value = "";
+});
 
 /* ---------- playground ---------- */
 async function runPlayground() {
@@ -312,15 +395,28 @@ async function loadChunks() {
       actions.textContent = "";
       actions.append(h("span", { class: "hint" }, "Delete this memory?"),
         h("button", { class: "btn danger small", onclick: () => remove(c.id) }, "Delete"),
-        h("button", { class: "btn quiet small", onclick: () => { actions.textContent = ""; actions.append(deleteBtn); } }, "Keep"));
+        h("button", { class: "btn quiet small", onclick: () => { actions.textContent = ""; actions.append(sourceBtn, deleteBtn); } }, "Keep"));
     };
     const deleteBtn = h("button", { class: "btn quiet small", onclick: askDelete, "aria-label": `Delete memory: ${c.text.slice(0, 40)}` }, "Delete");
-    actions.append(deleteBtn);
-    list.append(h("li", { class: "card", style: `--kc:${kindColor(c.kind)}` },
+    const card = h("li", { class: "card", style: `--kc:${kindColor(c.kind)}` });
+    let sourceBox = null;
+    const sourceBtn = h("button", { class: "btn quiet small", "aria-expanded": "false", onclick: async () => {
+      if (sourceBox) { sourceBox.remove(); sourceBox = null; sourceBtn.setAttribute("aria-expanded", "false"); sourceBtn.textContent = "Show source"; return; }
+      try {
+        const full = await api("GET", "/api/chunks/" + c.id);
+        sourceBox = h("div", { class: "source" }, full.raw.length
+          ? full.raw.map(r => h("p", {}, h("span", { class: "hint" }, r.source ? `${ago(r.ts)} · ${r.source}: ` : `${ago(r.ts)}: `), r.text))
+          : h("p", { class: "hint" }, "No original message is linked to this memory (it was added by hand)."));
+        card.append(sourceBox); sourceBtn.setAttribute("aria-expanded", "true"); sourceBtn.textContent = "Hide source";
+      } catch (e) { say(e.message, true); }
+    } }, "Show source");
+    actions.append(sourceBtn, deleteBtn);
+    card.append(
       h("p", { class: "text" }, c.text),
       h("div", { class: "meta" }, h("span", { class: "chip" }, c.kind),
         h("span", {}, c.uses ? `Loaded ${plural(c.uses, "time")}` : "Never loaded"),
-        h("span", {}, `Updated ${ago(c.updated_at)}`), actions)));
+        h("span", {}, `Updated ${ago(c.updated_at)}`), actions));
+    list.append(card);
   }
 }
 async function remove(id) {

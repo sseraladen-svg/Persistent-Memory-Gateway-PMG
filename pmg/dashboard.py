@@ -11,12 +11,26 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import rules as rules_mod
+from . import auth, config, rules as rules_mod
 from .store import Memory
 
 WEB = Path(__file__).with_name("web")
 LOCAL_HOST = re.compile(r"^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
 MAX_BODY = 64 * 1024
+
+
+def _read_audit(limit: int) -> list:
+    """The newest audit-log lines (never contains memory text), newest first."""
+    path = config.data_dir() / "audit.log"
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[-limit:]:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out[::-1]
 
 
 def make_server(memory: Memory, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
@@ -80,6 +94,17 @@ def make_server(memory: Memory, host: str = "127.0.0.1", port: int = 8787) -> Th
                     return self._json(400, {"error": f"Not saved: {why}."})
                 return self._json(201, {"id": memory.add(kind, text)})
             m = re.fullmatch(r"/api/chunks/(\d+)", path)
+            if method == "GET" and m:
+                found = memory.expand(int(m.group(1)))
+                return self._json(200 if found else 404, found or {"error": "No such memory."})
+            if method == "GET" and path == "/api/export":
+                rows = memory.list(limit=100000)
+                return self._json(200, {"format": "pmg-export", "version": 1,
+                                        "chunks": [{"kind": r["kind"], "text": r["text"]} for r in rows]})
+            if method == "POST" and path == "/api/import":
+                return self._json(200, self._import(self._body()))
+            if method == "GET" and path == "/api/audit":
+                return self._json(200, {"events": _read_audit(100)})
             if method == "DELETE" and m:
                 return self._json(200 if memory.forget(int(m.group(1))) else 404, {})
             if method == "POST" and path == "/api/retrieve":
@@ -96,6 +121,24 @@ def make_server(memory: Memory, host: str = "127.0.0.1", port: int = 8787) -> Th
                     return self._json(400, {"error": str(err)})
                 return self._json(200, rules_mod.load())
             self._json(404, {"error": "Not found."})
+
+        def _import(self, data) -> dict:
+            """Add exported memories again. Each one goes through the same safety and length checks as a new memory."""
+            from .classify import unsafe_reason
+            rules = rules_mod.load()
+            items = data.get("chunks") if isinstance(data, dict) else None
+            if not isinstance(items, list) or len(items) > 5000:
+                raise ValueError("Expected a PMG export file with a chunks list (at most 5000).")
+            added = skipped = 0
+            for item in items:
+                kind, text = str(item.get("kind", "")) if isinstance(item, dict) else "", \
+                    str(item.get("text", "")).strip() if isinstance(item, dict) else ""
+                if kind in rules["kinds"] and 3 <= len(text) <= 400 and not unsafe_reason(text, rules):
+                    memory.add(kind, text)
+                    added += 1
+                else:
+                    skipped += 1
+            return {"added": added, "skipped": skipped}
 
         def _handle(self, method: str):
             if not self._guard(changes=method in ("POST", "PUT", "DELETE")):

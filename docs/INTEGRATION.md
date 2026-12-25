@@ -36,6 +36,15 @@ Claude Desktop, Cursor and others take a JSON entry. Use the full path to `pmg` 
 { "mcpServers": { "pmg": { "command": "pmg", "args": ["mcp"] } } }
 ```
 
+### Windows notes
+
+- Find the full path with `where.exe pmg` (in PowerShell plain `where` does not work). Use that full path as the
+  `command` if an app cannot find `pmg`, and write each backslash twice in JSON.
+- VS Code: run `MCP: Open User Configuration`, add a server of type `stdio` with the full path and the argument `mcp`.
+  VS Code starts MCP servers only after you send a first chat message, and needs a chat mode that supports tools.
+- Claude Desktop: the plugin in `integrations/claude-plugin` uploads, but on a free plan we could not get its tools to
+  appear in chats. See [Limitations](LIMITATIONS.md).
+
 ### Remote clients (HTTP)
 
 ```bash

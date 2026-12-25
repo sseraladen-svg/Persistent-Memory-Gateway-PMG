@@ -1,0 +1,6 @@
+{
+  "name": "pmg-memory",
+  "version": "0.1.1",
+  "description": "Persistent Memory Gateway: long-term memory that loads only what each message needs.",
+  "author": { "name": "sseraladen-svg" }
+}

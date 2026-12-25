@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "pmg": { "command": "pmg", "args": ["mcp"] }
+  }
+}

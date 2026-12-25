@@ -4,6 +4,7 @@
 
 - Opt-in accuracy preset: `PMG_PRESET=accuracy` (or `Memory.apply_preset("accuracy")`). Measured through the real retrieval path on LoCoMo: recall 0.822 at 1,398 tokens (default 0.578 at 273).
 
+- Dashboard: Overview tab (stats, memories by kind, recent activity), "Show source" on each memory, backup and restore (`/api/export`, `/api/import`, `/api/audit`, `/api/chunks/<id>`). New docs `docs/FINDINGS.md` and `docs/LIMITATIONS.md`; README marked as concluded; Windows notes and an experimental Claude plugin in `integrations/`.
 - Access token (`PMG_TOKEN`) for the HTTP MCP server and the proxy; both refuse to listen on a non-local address without one. Audit log (`audit.log`, no memory text). Dashboard refuses non-local addresses. Tests in `tests/test_auth.py`. The token check on the HTTP MCP server is unit-tested as an ASGI wrapper only; not run against a live `mcp` install here.
 - E15 recorded: PMG vs plain embedding search on the same 103 LoCoMo questions (qwen2.5:7b). Accuracy preset lenient 0.563 / strict 0.350 vs embedding top-30 0.485 / 0.311 (about 15% more tokens, small sample); default 0.437 lenient at 340 tokens vs embedding top-10 0.369 at 484. Not a comparison with other memory products.
 - E13/E14 recorded: `--dated`, wide windows (`top-8 +-2`), lenient score, `--shard`. Best measured: lenient 0.631 on 103 LoCoMo questions (qwen2.5:7b, about 1,530 tokens); strict 0.369. README states the limits.
