@@ -42,9 +42,22 @@ Claude Desktop, Cursor and others take a JSON entry. Use the full path to `pmg` 
 pmg mcp --http --port 8765        # endpoint: http://127.0.0.1:8765/mcp
 ```
 
-It listens on your own machine only. Clients that need a public HTTPS address, such as ChatGPT connectors, can't
-reach it directly. If you expose it through a tunnel or hosting, put authentication in front first, because anyone
-who can reach it can read and change your memory.
+By default it listens on your own machine only. To listen on any other address, set an access token first; PMG refuses
+to start without one:
+
+```bash
+export PMG_TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+pmg mcp --http --host 0.0.0.0 --port 8765
+```
+
+Every request must then carry `X-PMG-Token: <token>` or `Authorization: Bearer <token>` (wrong or missing: 401). The
+proxy works the same way but only accepts `X-PMG-Token` (its `Authorization` header is your upstream API key, and the token
+is never forwarded upstream). The dashboard has no login and only listens locally. Clients that need a public HTTPS address,
+such as ChatGPT connectors, still need HTTPS from a tunnel or host in front: PMG does not terminate TLS. The token is one shared
+secret, not per-user accounts.
+
+Every MCP call and every proxy request that reads memory, plus every denied request, is written to `~/.pmg/audit.log`
+(one JSON line each: time, event, door, ids and lengths, never memory text; rotated at 5 MB).
 
 ### Tools
 

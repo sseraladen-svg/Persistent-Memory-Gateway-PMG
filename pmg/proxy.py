@@ -15,12 +15,12 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 
-from . import waste
+from . import auth, waste
 from .llm import Completer
 from .store import Memory
 
 HOP_BY_HOP = {"host", "content-length", "connection", "accept-encoding", "transfer-encoding",
-              "keep-alive", "te", "trailer", "upgrade", "proxy-authorization", "proxy-authenticate"}
+              "keep-alive", "te", "trailer", "upgrade", "proxy-authorization", "proxy-authenticate", "x-pmg-token"}
 
 
 def last_user_text(messages: list) -> str:
@@ -95,6 +95,14 @@ def make_server(upstream: str, memory: Memory, complete: Optional[Completer] = N
                 if on_reply and status == 200 and seen:
                     on_reply(bytes(seen))
 
+        def _denied(self) -> bool:
+            """True (and a 401 is sent) when a token is configured and the request lacks it."""
+            if auth.allowed(dict(self.headers.items())):
+                return False
+            auth.audit("auth_denied", door="proxy", path=self.path.split("?")[0])
+            self._send_error(401, "Missing or wrong X-PMG-Token header.")
+            return True
+
         # -- routes
         def do_GET(self):
             if self.path == "/health":
@@ -105,9 +113,13 @@ def make_server(upstream: str, memory: Memory, complete: Optional[Completer] = N
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if self._denied():
+                return
             self._forward("GET", None)
 
         def do_POST(self):
+            if self._denied():
+                return
             raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             on_reply = None
             if self.path.rstrip("/").endswith("/chat/completions"):
@@ -119,6 +131,7 @@ def make_server(upstream: str, memory: Memory, complete: Optional[Completer] = N
                 user_text = last_user_text(messages)
                 if user_text:
                     result = memory.retrieve(user_text)
+                    auth.audit("retrieve", door="proxy", query_chars=len(user_text), loaded=len(result["chunks"]))
                     if result["text"]:
                         body["messages"] = [{"role": "system", "content": result["text"]}, *messages]
                     threading.Thread(target=memory.ingest, args=(user_text, complete), daemon=True).start()

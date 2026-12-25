@@ -69,6 +69,10 @@ def cmd_rules(_args):
 
 def cmd_dashboard(args):
     from .dashboard import make_server
+    from . import auth
+    if not auth.is_local(args.host):
+        print("The dashboard can only listen on a local address (it has no login).", file=sys.stderr)
+        return 2
     server = make_server(Memory(), args.host, args.port)
     url = f"http://{args.host}:{server.server_address[1]}"
     print(f"PMG dashboard: {url}  (Ctrl+C to stop)")
@@ -86,6 +90,11 @@ def cmd_proxy(args):
     upstream = args.upstream or os.environ.get("PMG_UPSTREAM_URL")
     if not upstream:
         print("Set the real API with --upstream or PMG_UPSTREAM_URL, e.g. https://openrouter.ai/api/v1", file=sys.stderr)
+        return 2
+    from . import auth
+    problem = auth.require_token_for(args.host)
+    if problem:
+        print(problem, file=sys.stderr)
         return 2
     server = make_server(upstream, Memory(), from_env(), args.host, args.port)
     print(f"PMG proxy on http://{args.host}:{server.server_address[1]}/v1  ->  {upstream}  (Ctrl+C to stop)")
